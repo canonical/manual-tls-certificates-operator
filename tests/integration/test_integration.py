@@ -178,7 +178,10 @@ class TestManualTLSCertificatesOperator:
         # Wait for the dying relation to be fully removed before re-integrating.
         # This mirrors the block_until_done=True behaviour of the old API.
         juju.wait(
-            lambda status: jubilant.all_active(status, APPLICATION_NAME),
+            lambda status: (
+                jubilant.all_active(status, APPLICATION_NAME)
+                and "certificates" not in status.apps[APPLICATION_NAME].relations
+            ),
             timeout=300,
         )
 
@@ -244,7 +247,10 @@ class TestManualTLSCertificatesOperator:
             f"{APPLICATION_NAME}:certificates",
         )
         juju.wait(
-            lambda status: jubilant.all_active(status, APPLICATION_NAME),
+            lambda status: (
+                jubilant.all_active(status, APPLICATION_NAME)
+                and "certificates" not in status.apps[APPLICATION_NAME].relations
+            ),
             timeout=300,
         )
         juju.remove_unit(APPLICATION_NAME, num_units=2)
