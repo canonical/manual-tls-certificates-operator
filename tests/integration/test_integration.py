@@ -168,6 +168,49 @@ class TestManualTLSCertificatesOperator:
             timeout=1000,
         )
 
+    def test_given_stable_charm_when_refreshed_to_local_charm_then_upgrade_succeeds(
+        self, juju: jubilant.Juju, charm: Path, request: pytest.FixtureRequest
+    ):
+        base = request.config.getoption("--charm-base")
+        app = "manual-tls-certificates-upgrade"
+        try:
+            juju.deploy(
+                APPLICATION_NAME, app, channel="1/stable", base=base, constraints={"arch": ARCH}
+            )
+        except jubilant.CLIError:
+            info = json.loads(
+                juju.cli(
+                    "info",
+                    APPLICATION_NAME,
+                    f"--arch={ARCH}",
+                    f"--base={base}",
+                    "--channel=1/stable",
+                    "--format=json",
+                    include_model=False,
+                )
+            )
+            if not info["channels"].get("1", {}).get("stable"):
+                pytest.skip(f"No stable charm published for {base} on {ARCH}")
+            raise
+        juju.wait(lambda status: jubilant.all_active(status, app), timeout=1000)
+
+        unit = f"{app}/0"
+        hook_message = "running upgrade-charm hook"
+
+        def upgrade_count() -> int:
+            return juju.cli("show-status-log", unit, "--type=juju-unit").count(hook_message)
+
+        previous_upgrades = upgrade_count()
+        juju.refresh(app, path=charm)
+        juju.wait(
+            lambda status: (
+                upgrade_count() > previous_upgrades
+                and jubilant.all_active(status, app)
+                and jubilant.all_agents_idle(status, app)
+            ),
+            timeout=1000,
+        )
+
     def test_given_tls_requirer_is_deployed_with_3_units_and_related_when_provide_certificate_then_certificate_is_passed_correctly(  # noqa: E501
         self, juju: jubilant.Juju
     ):
